@@ -95,11 +95,13 @@ jobs:
           [ -n "$range" ] || { echo "::error::package.json has no engines.bb"; exit 1; }
           npm install --prefix "$RUNNER_TEMP/semver" --no-audit --no-fund --silent semver@7
           if [ "$BB_VERSION" = minimum ]; then
-            # The oldest published stable release that engines.bb allows.
+            # The oldest published stable release that engines.bb allows. Drop
+            # prereleases first: a prerelease bound in the range would match them.
             version=$(npm view bb-app versions --json | node -e '
               const semver = require(process.argv[1]);
               const versions = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-              console.log(semver.minSatisfying(versions, process.argv[2]) ?? "");
+              const stable = versions.filter((version) => !semver.prerelease(version));
+              console.log(semver.minSatisfying(stable, process.argv[2]) ?? "");
             ' "$RUNNER_TEMP/semver/node_modules/semver" "$range")
           else
             version=$(npm view "bb-app@$BB_VERSION" version)
@@ -178,7 +180,8 @@ jobs:
         if: steps.resolve.outputs.test == 'true'
         env:
           CHECKS: ${{ inputs.checks }}
-          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+          # A minimum run has no issue to record a failure in, so it always fails.
+          FAIL_ON_ERROR: ${{ inputs.fail-on-error || inputs.bb-version == 'minimum' }}
         run: |
           fail() {
             echo "failed=$1" >> "$GITHUB_OUTPUT"

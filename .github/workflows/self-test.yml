@@ -14,6 +14,7 @@ name: Self-test
 # Compact's engines.bb and leaves the issue alone.
 # verify checks all five. "current" assumes the latest BB is inside Idle
 # Compact's engines.bb, which holds once its range is open-ended (>=0.50.1).
+# "minimum" assumes that range's lower bound is older than the latest stable BB.
 on:
   pull_request:
     paths:
