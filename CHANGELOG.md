@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `bb-version: minimum`: test the oldest published stable BB inside `engines.bb`, so a plugin can check on every pull request that it still runs on the oldest BB it claims to support. A minimum run always tests and leaves the `bb-compat` issue alone.
+- `version` output: the bb-app version the run resolved.
+- The README shows a pull request job for the minimum check, and the self-test runs the smoke test on Idle Compact's minimum BB.
+
 ## [1.1.1]
 
 ### Fixed
