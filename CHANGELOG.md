@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.2.0]
+
 ### Added
 
 - `bb-version: minimum`: test the oldest published stable BB inside `engines.bb`, so a plugin can check on every pull request that it still runs on the oldest BB it claims to support. A minimum run always tests, leaves the `bb-compat` issue alone, and fails on a failing check even with `fail-on-error` off.
