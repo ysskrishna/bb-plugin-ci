@@ -122,7 +122,7 @@ source (a `tsconfig` that excludes test files) is fine to add.
 | --- | --- | --- |
 | `bb-version` | empty (latest) | bb-app version or dist-tag to test. `minimum` tests the oldest stable release inside `engines.bb` and skips the issue. |
 | `always-test` | `false` | Test a stable release even when it is inside `engines.bb`. The recommended caller sets it. |
-| `fail-on-error` | `true` | Fail the run when a check fails. When off, only the issue records it. A `minimum` run ignores it and always fails. |
+| `fail-on-error` | `true` | Fail the run when a check fails. When off, only the issue records it. A `minimum` run ignores it and always fails on a failing check. |
 | `checks` | `npm run typecheck` and `npm run e2e:smoke` | One command per line. |
 | `node-version` | `22` | Node.js version. |
 | `codex-version` | empty | Installs `@openai/codex` globally (a version or `latest`), for scratch e2e fixtures that need it. |
