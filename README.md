@@ -17,12 +17,13 @@ runs the plugin's checks every day against the latest stable BB.
 
 | Workflow | What it does |
 | --- | --- |
-| **bb-compat** | Tests a plugin against the latest stable BB (or a release or prerelease you ask for) and keeps one `bb-compat` issue while something needs attention. |
+| **bb-compat** | Tests a plugin against the latest stable BB (or a release or prerelease you ask for) and keeps one `bb-compat` issue while something needs attention. With `bb-version: minimum` it tests the oldest BB that `engines.bb` allows. |
 
 How `bb-compat` works:
 
 1. It resolves `bb-app@latest` (or the `bb-version` input) and reads `engines.bb`
-   from the plugin's `package.json`.
+   from the plugin's `package.json`. `minimum` resolves to the oldest published
+   stable `bb-app` inside `engines.bb`.
 2. If that BB is a stable release inside `engines.bb` and `always-test` is off,
    it tests nothing and ends green. When that BB is the latest, it also closes
    any open `bb-compat` issue.
@@ -41,6 +42,10 @@ How `bb-compat` works:
    - A prerelease: "bb X passes the checks (prerelease)" or "bb X fails:
      <check>". A prerelease result never replaces an open issue about a
      stable release.
+
+A `minimum` run always tests and never touches the issue, which tracks the
+latest BB. A failing check always fails a minimum run, whatever `fail-on-error`
+says, because there is no issue to record it.
 
 Once you widen `engines.bb` and release, the next run on the latest BB closes
 the issue. Pull requests from forks and Dependabot run the checks but skip the
@@ -87,13 +92,37 @@ trigger only runs on a PR that changes the caller file itself. To try a BB
 before it is stable, dispatch by hand with `bb-version: nightly` or an exact
 version; scheduling the nightly is not recommended, because it breaks often.
 
+### Check the oldest supported BB
+
+Updating the plugin's development dependencies to a newer BB can quietly make
+it use APIs that older BB versions in its `engines.bb` do not have. To catch
+that on every pull request, add a job to the plugin's pull request workflow:
+
+```yaml
+  minimum-bb:
+    permissions:
+      contents: read
+      issues: write # required by the shared workflow; a minimum run never writes an issue
+    uses: ysskrishna/bb-plugin-ci/.github/workflows/bb-compat.yml@v1
+    with:
+      bb-version: minimum
+      checks: npm run e2e:smoke
+      codex-version: latest
+      apt-packages: lsof procps
+```
+
+Keep `npm run typecheck` out of this job's checks when the tests use the newest
+SDK types: the plugin SDK of the oldest BB will not know their fields, even
+though the plugin code itself runs there. A typecheck limited to the plugin
+source (a `tsconfig` that excludes test files) is fine to add.
+
 ### Inputs
 
 | Input | Default | Purpose |
 | --- | --- | --- |
-| `bb-version` | empty (latest) | bb-app version or dist-tag to test. |
+| `bb-version` | empty (latest) | bb-app version or dist-tag to test. `minimum` tests the oldest stable release inside `engines.bb` and skips the issue. |
 | `always-test` | `false` | Test a stable release even when it is inside `engines.bb`. The recommended caller sets it. |
-| `fail-on-error` | `true` | Fail the run when a check fails. When off, only the issue records it. |
+| `fail-on-error` | `true` | Fail the run when a check fails. When off, only the issue records it. A `minimum` run ignores it and always fails on a failing check. |
 | `checks` | `npm run typecheck` and `npm run e2e:smoke` | One command per line. |
 | `node-version` | `22` | Node.js version. |
 | `codex-version` | empty | Installs `@openai/codex` globally (a version or `latest`), for scratch e2e fixtures that need it. |
@@ -101,9 +130,9 @@ version; scheduling the nightly is not recommended, because it breaks often.
 | `setup` | empty | Extra shell commands after `npm ci`, for example a Playwright browser install. |
 | `repository` | calling repository | Plugin repository to check out. Used by this repo's self-test. |
 
-Outputs: `tested` (`true` when the checks ran), `action` (`created`, `updated`,
-`closed` or `none`; empty when the issue step is skipped) and `issue` (the issue
-number acted on).
+Outputs: `tested` (`true` when the checks ran), `version` (the bb-app version
+the run resolved), `action` (`created`, `updated`, `closed` or `none`; empty
+when the issue step is skipped) and `issue` (the issue number acted on).
 
 ### Permissions
 
@@ -119,8 +148,9 @@ four times: the current BB nightly with the full checks and `fail-on-error` off 
 this repository), the latest BB without `always-test` (tests nothing, closes
 it), the latest BB with `always-test` and a check that always fails, with
 `fail-on-error` off (opens "fails"), and the latest BB with `always-test` and
-the full typecheck and smoke test (passes, closes it). A last job fails unless
-all four behaved. See
+the full typecheck and smoke test (passes, closes it). Alongside them, it runs
+the smoke test on the oldest BB inside Idle Compact's `engines.bb`, which writes
+no issue. A last job fails unless all five behaved. See
 the [self-test runs](https://github.com/ysskrishna/bb-plugin-ci/actions/workflows/self-test.yml)
 and the [bb-compat issues](https://github.com/ysskrishna/bb-plugin-ci/issues?q=label%3Abb-compat) they produced.
 

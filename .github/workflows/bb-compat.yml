@@ -4,13 +4,18 @@ name: BB compat
 # is a prerelease asked for by bb-version, or always-test is set, run the
 # plugin's checks against it and keep one open `bb-compat` issue with the
 # result. Close that issue once engines.bb includes the latest BB, or, with
-# always-test, once the checks pass on the latest BB.
+# always-test, once the checks pass on the latest BB. With bb-version
+# `minimum`, run the checks on the oldest BB that engines.bb allows and leave
+# the issue alone.
 on:
   workflow_call:
     outputs:
       tested:
         description: "true when the checks ran"
         value: ${{ jobs.check.outputs.test }}
+      version:
+        description: The bb-app version the run resolved
+        value: ${{ jobs.check.outputs.version }}
       action:
         description: "What happened to the bb-compat issue: created, updated, closed or none"
         value: ${{ jobs.report.outputs.action }}
@@ -19,7 +24,7 @@ on:
         value: ${{ jobs.report.outputs.issue }}
     inputs:
       bb-version:
-        description: bb-app version or dist-tag to test. Empty means latest.
+        description: bb-app version or dist-tag to test. Empty means latest. `minimum` means the oldest stable release inside engines.bb, always tested, with no issue.
         type: string
         default: ""
       repository:
@@ -86,11 +91,22 @@ jobs:
           ALWAYS_TEST: ${{ inputs.always-test }}
         run: |
           set -euo pipefail
-          version=$(npm view "bb-app@$BB_VERSION" version)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::bb-app@$BB_VERSION resolved to '$version'"; exit 1; }
           range=$(node -p 'require("./package.json").engines?.bb ?? ""')
           [ -n "$range" ] || { echo "::error::package.json has no engines.bb"; exit 1; }
           npm install --prefix "$RUNNER_TEMP/semver" --no-audit --no-fund --silent semver@7
+          if [ "$BB_VERSION" = minimum ]; then
+            # The oldest published stable release that engines.bb allows. Drop
+            # prereleases first: a prerelease bound in the range would match them.
+            version=$(npm view bb-app versions --json | node -e '
+              const semver = require(process.argv[1]);
+              const versions = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              const stable = versions.filter((version) => !semver.prerelease(version));
+              console.log(semver.minSatisfying(stable, process.argv[2]) ?? "");
+            ' "$RUNNER_TEMP/semver/node_modules/semver" "$range")
+          else
+            version=$(npm view "bb-app@$BB_VERSION" version)
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::bb-app@$BB_VERSION resolved to '$version' (engines.bb $range)"; exit 1; }
           in_range=$(node -e '
             const semver = require(process.argv[1]);
             const [range, version] = process.argv.slice(2);
@@ -99,9 +115,9 @@ jobs:
           ' "$RUNNER_TEMP/semver/node_modules/semver" "$range" "$version")
           prerelease=false; [[ "$version" == *-* ]] && prerelease=true
           latest=false; [ "$version" = "$(npm view bb-app@latest version)" ] && latest=true
-          # A prerelease is only tested when asked for, and then always tested.
+          # A prerelease or the minimum is only tested when asked for, and then always tested.
           test=true
-          [ "$in_range" = true ] && [ "$prerelease" = false ] && [ "$ALWAYS_TEST" != true ] && test=false
+          [ "$in_range" = true ] && [ "$prerelease" = false ] && [ "$ALWAYS_TEST" != true ] && [ "$BB_VERSION" != minimum ] && test=false
           echo "bb-app $version, engines.bb $range, in range: $in_range, prerelease: $prerelease, test: $test"
           { echo "version=$version"; echo "range=$range"; echo "prerelease=$prerelease"; echo "latest=$latest"
             echo "in-range=$in_range"; echo "test=$test"; } >> "$GITHUB_OUTPUT"
@@ -164,7 +180,8 @@ jobs:
         if: steps.resolve.outputs.test == 'true'
         env:
           CHECKS: ${{ inputs.checks }}
-          FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+          # A minimum run has no issue to record a failure in, so it always fails.
+          FAIL_ON_ERROR: ${{ inputs.fail-on-error || inputs.bb-version == 'minimum' }}
         run: |
           fail() {
             echo "failed=$1" >> "$GITHUB_OUTPUT"
@@ -193,9 +210,10 @@ jobs:
 
   report:
     needs: check
-    # Fork and Dependabot pull requests get a read-only token, so they skip the issue.
+    # Fork and Dependabot pull requests get a read-only token, so they skip the
+    # issue. The issue tracks the latest BB, so a minimum run skips it too.
     if: >-
-      !cancelled() && needs.check.outputs.version != '' &&
+      !cancelled() && needs.check.outputs.version != '' && inputs.bb-version != 'minimum' &&
       (github.event_name != 'pull_request' ||
        (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'))
     runs-on: ubuntu-latest
