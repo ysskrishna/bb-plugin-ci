@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The self-test and the README caller examples install an exact Codex CLI version (0.177.4) instead of `latest`, which can resolve during a publish before the platform binary package exists. The `codex-version` input documents this.
+
 ## [1.2.0]
 
 ### Added

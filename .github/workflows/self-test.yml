@@ -43,7 +43,9 @@ jobs:
       bb-version: nightly
       # A broken nightly is recorded in the issue, not as a red run on every PR.
       fail-on-error: false
-      codex-version: latest
+      # Exact Codex version: "latest" can resolve mid-publish, before the
+      # platform binary package exists, and the fixture CLI fails to start.
+      codex-version: 0.177.4
       apt-packages: lsof procps
 
   current:
@@ -70,7 +72,9 @@ jobs:
     with:
       repository: ysskrishna/bb-idle-compact
       always-test: true
-      codex-version: latest
+      # Exact Codex version: "latest" can resolve mid-publish, before the
+      # platform binary package exists, and the fixture CLI fails to start.
+      codex-version: 0.177.4
       apt-packages: lsof procps
 
   # Writes no issue, so it does not wait for the others.
@@ -80,7 +84,9 @@ jobs:
       repository: ysskrishna/bb-idle-compact
       bb-version: minimum
       checks: npm run e2e:smoke
-      codex-version: latest
+      # Exact Codex version: "latest" can resolve mid-publish, before the
+      # platform binary package exists, and the fixture CLI fails to start.
+      codex-version: 0.177.4
       apt-packages: lsof procps
 
   verify:
