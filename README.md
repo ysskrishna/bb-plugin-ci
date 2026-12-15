@@ -83,7 +83,9 @@ jobs:
     with:
       bb-version: ${{ inputs.bb-version }}
       always-test: true
-      codex-version: latest
+      # Exact Codex version: "latest" can resolve mid-publish, before the
+      # platform binary package exists, and the fixture CLI fails to start.
+      codex-version: 0.177.4
       apt-packages: lsof procps
 ```
 
@@ -107,7 +109,9 @@ that on every pull request, add a job to the plugin's pull request workflow:
     with:
       bb-version: minimum
       checks: npm run e2e:smoke
-      codex-version: latest
+      # Exact Codex version: "latest" can resolve mid-publish, before the
+      # platform binary package exists, and the fixture CLI fails to start.
+      codex-version: 0.177.4
       apt-packages: lsof procps
 ```
 
@@ -125,7 +129,7 @@ source (a `tsconfig` that excludes test files) is fine to add.
 | `fail-on-error` | `true` | Fail the run when a check fails. When off, only the issue records it. A `minimum` run ignores it and always fails on a failing check. |
 | `checks` | `npm run typecheck` and `npm run e2e:smoke` | One command per line. |
 | `node-version` | `22` | Node.js version. |
-| `codex-version` | empty | Installs `@openai/codex` globally (a version or `latest`), for scratch e2e fixtures that need it. |
+| `codex-version` | empty | Installs `@openai/codex` globally, for scratch e2e fixtures that need it. Pass an exact version: `latest` can resolve during a publish, before the platform binary package exists, and the fixture CLI then fails to start. |
 | `apt-packages` | empty | Space-separated apt packages, for example `lsof procps`. |
 | `setup` | empty | Extra shell commands after `npm ci`, for example a Playwright browser install. |
 | `repository` | calling repository | Plugin repository to check out. Used by this repo's self-test. |
